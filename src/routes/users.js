@@ -8,6 +8,7 @@ const { User, Booking, Notification, GoldLedger, SilverLedger, GoldInvestment, S
 const { authenticateToken } = require('../middleware/auth');
 const GoldEngine = require('../services/GoldEngine');
 const SilverEngine = require('../services/SilverEngine');
+const AccountDeletionService = require('../services/AccountDeletionService');
 
 const os = require('os');
 
@@ -288,6 +289,58 @@ router.post('/profile-picture', authenticateToken, upload.single('image'), async
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+/**
+ * @route   DELETE /api/users/account
+ * @desc    Permanently delete the authenticated user's account and all associated data
+ * @access  Private
+ */
+router.delete('/account', authenticateToken, async (req, res) => {
+    try {
+        const { confirmation, password, reason } = req.body || {};
+        const hasValidConfirmation = String(confirmation || '').trim().toUpperCase() === 'DELETE';
+
+        if (!hasValidConfirmation && !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please type DELETE to confirm permanent account deletion',
+            });
+        }
+
+        if (password) {
+            const isMatch = await req.user.comparePassword(password);
+            if (!isMatch) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Incorrect password',
+                });
+            }
+        }
+
+        const result = await AccountDeletionService.deleteUserAccount(req.user._id, {
+            deletedBy: 'self',
+            reason: reason || '',
+        });
+
+        if (!result) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found',
+            });
+        }
+
+        res.json({
+            success: true,
+            message: 'Your account and all associated data have been permanently deleted',
+        });
+    } catch (error) {
+        const status = error.statusCode || 500;
+        res.status(status).json({
+            success: false,
+            message: error.message || 'Failed to delete account',
+        });
     }
 });
 

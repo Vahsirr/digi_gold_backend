@@ -28,6 +28,7 @@ const adminRoutes = require('./routes/admin');
 const goldRoutes = require('./routes/gold');
 const silverRoutes = require('./routes/silver');
 const referralRoutes = require('./routes/referral');
+const deleteAccountPageRoutes = require('./routes/deleteAccountPage');
 
 // Initialize app
 const app = express();
@@ -134,6 +135,9 @@ app.get('/', (req, res) => {
         health: '/health'
     });
 });
+
+// Public web page for Google Play Store account deletion requirement
+app.use('/', deleteAccountPageRoutes);
 
 // Health check
 app.get('/health', async (req, res) => {

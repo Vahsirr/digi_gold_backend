@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { User, Booking, KYC, Payment, GoldLedger, SilverLedger, Service, BankDetail, GoldInvestment, SilverInvestment, SavingsPlanReminder } = require('../models');
+const { User, Booking, KYC, Payment, GoldLedger, SilverLedger, Service, BankDetail, GoldInvestment, SilverInvestment, SavingsPlanReminder, AccountDeletionLog } = require('../models');
 const MetalPriceService = require('../services/MetalPriceService');
+const AccountDeletionService = require('../services/AccountDeletionService');
 const logger = require('../utils/logger');
 // PDFDocument might not be used if the library isn't installed, but I'll keep the logic if it was there.
 const PDFDocument = require('pdfkit-table');
@@ -849,37 +850,61 @@ router.patch('/users/:id', async (req, res) => {
 
 /**
  * @route   DELETE /api/admin/users/:id
- * @desc    Delete a user
+ * @desc    Permanently delete a user and all associated data
  * @access  Admin
  */
 router.delete('/users/:id', async (req, res) => {
     try {
-        const user = await User.findByIdAndDelete(req.params.id);
+        const reason = req.body?.reason || 'Deleted by administrator';
+        const result = await AccountDeletionService.deleteUserAccount(req.params.id, {
+            deletedBy: 'admin',
+            reason,
+        });
 
-        if (!user) {
+        if (!result) {
             return res.status(404).json({
                 success: false,
                 message: 'User not found'
             });
         }
 
-        // Optionally: Delete related data
-        // await KYC.deleteMany({ userId: req.params.id });
-        // await BankDetail.deleteMany({ userId: req.params.id });
-        // await GoldLedger.deleteMany({ userId: req.params.id });
-        // await SilverLedger.deleteMany({ userId: req.params.id });
-
-        logger.info(`User ${req.params.id} deleted by admin`);
-
         res.json({
             success: true,
-            message: 'User deleted successfully'
+            message: 'User and all associated data deleted successfully',
+            data: result.log
         });
     } catch (error) {
         logger.error('Error deleting user:', error);
+        const status = error.statusCode || 500;
+        res.status(status).json({
+            success: false,
+            message: error.message || 'Error deleting user',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   GET /api/admin/deleted-accounts
+ * @desc    Get audit log of deleted accounts (self-deleted & admin-deleted)
+ * @access  Admin
+ */
+router.get('/deleted-accounts', async (req, res) => {
+    try {
+        const logs = await AccountDeletionLog.find()
+            .sort({ deletedAt: -1 })
+            .limit(200);
+
+        res.json({
+            success: true,
+            data: logs,
+            count: logs.length,
+        });
+    } catch (error) {
+        logger.error('Error fetching deleted accounts:', error);
         res.status(500).json({
             success: false,
-            message: 'Error deleting user',
+            message: 'Error fetching deleted accounts',
             error: error.message
         });
     }

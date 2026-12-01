@@ -86,7 +86,11 @@ const investmentPlans = [
 async function seedInvestmentPlans() {
     try {
         // Connect to database
-        await mongoose.connect(process.env.MONGODB_URI);
+        const mongoURI = process.env.MONGO_URI || process.env.MONGODB_URI;
+        if (!mongoURI) {
+            throw new Error('MONGO_URI (or MONGODB_URI) is missing in environment');
+        }
+        await mongoose.connect(mongoURI);
         logger.info('✅ Connected to MongoDB');
 
         // Check if plans already exist

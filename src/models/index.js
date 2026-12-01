@@ -13,6 +13,7 @@ const SilverInvestment = require('./SilverInvestment');
 const SavingsPlanReminder = require('./SavingsPlanReminder');
 const Notification = require('./Notification');
 const InvestmentPlan = require('./InvestmentPlan');
+const AccountDeletionLog = require('./AccountDeletionLog');
 
 module.exports = {
     User,
@@ -30,4 +31,5 @@ module.exports = {
     SavingsPlanReminder,
     Notification,
     InvestmentPlan,
+    AccountDeletionLog,
 };
